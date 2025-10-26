@@ -1,0 +1,61 @@
+// Pins
+#define SENSOR1 A5
+#define SENSOR2 A4
+#define LED1 8
+#define LED2 9
+#define BUZZER 10
+
+bool buzzerEnabled = true;  // controlled by GUI via serial
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(SENSOR1, INPUT);
+  pinMode(SENSOR2, INPUT);
+  pinMode(LED1, OUTPUT);
+  pinMode(LED2, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+}
+
+void loop() {
+  // Check if Pi sent any command
+  if (Serial.available()) {
+    String command = Serial.readStringUntil('\n');
+    command.trim();
+
+    if (command == "BUZZER_OFF") {
+      buzzerEnabled = false;
+      digitalWrite(BUZZER, LOW);
+      Serial.println("Pi: Buzzer turned OFF");
+    } else if (command == "BUZZER_ON") {
+      buzzerEnabled = true;
+      Serial.println("Pi: Buzzer turned ON");
+    }
+  }
+
+  // Read sensors
+  int sensor1 = analogRead(SENSOR1);
+  int sensor2 = analogRead(SENSOR2);
+
+  bool leak1 = sensor1 > 500;
+  bool leak2 = sensor2 > 500;
+
+  // Control LEDs
+  digitalWrite(LED1, leak1 ? HIGH : LOW);
+  digitalWrite(LED2, leak2 ? HIGH : LOW);
+
+  // Control buzzer (only if enabled)
+  if ((leak1 || leak2) && buzzerEnabled) {
+    digitalWrite(BUZZER, HIGH);
+  } else {
+    digitalWrite(BUZZER, LOW);
+  }
+
+  // Send data to Raspberry Pi
+  Serial.print("S1: ");
+  Serial.println(leak1 ? "Leak" : "No Leak");
+
+  Serial.print("S2: ");
+  Serial.println(leak2 ? "Leak" : "No Leak");
+
+  delay(1000);
+}

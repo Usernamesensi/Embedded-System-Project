@@ -1,0 +1,70 @@
+import tkinter as tk
+import serial
+import time
+import threading
+
+# --- SETUP SERIAL ---
+arduino = serial.Serial('/dev/ttyACM0', 9600, timeout=1)
+time.sleep(2)
+
+# --- GUI WINDOW ---
+root = tk.Tk()
+root.title("Smart Leak Detection System")
+root.geometry("500x300")
+root.configure(bg="#f2f2f2")
+
+title_label = tk.Label(root, text="Smart Leak Detection System", font=("Arial", 14, "bold"), bg="#f2f2f2")
+title_label.pack(pady=10)
+
+sensor1_label = tk.Label(root, text="Sensor 1: Waiting...", font=("Arial", 16), bg="#f2f2f2")
+sensor1_label.pack(pady=5)
+
+sensor2_label = tk.Label(root, text="Sensor 2: Waiting...", font=("Arial", 16), bg="#f2f2f2")
+sensor2_label.pack(pady=5)
+
+buzzer_status = tk.Label(root, text="Buzzer: ON", font=("Arial", 14, "bold"), fg="green", bg="#f2f2f2")
+buzzer_status.pack(pady=10)
+
+# --- BUZZER CONTROL FUNCTIONS ---
+buzzer_on = True
+
+def toggle_buzzer():
+    global buzzer_on
+    if buzzer_on:
+        arduino.write(b"BUZZER_OFF\n")
+        buzzer_status.config(text="Buzzer: OFF", fg="red")
+        buzzer_button.config(text="Turn ON Buzzer")
+        buzzer_on = False
+    else:
+        arduino.write(b"BUZZER_ON\n")
+        buzzer_status.config(text="Buzzer: ON", fg="green")
+        buzzer_button.config(text="Turn OFF Buzzer")
+        buzzer_on = True
+
+buzzer_button = tk.Button(root, text="Turn OFF Buzzer", command=toggle_buzzer, font=("Arial", 12))
+buzzer_button.pack(pady=10)
+
+# --- STATUS UPDATE FUNCTION ---
+def update_status():
+    while True:
+        if arduino.in_waiting > 0:
+            line = arduino.readline().decode('utf-8').strip()
+            print("Received:", line)
+
+            if line.startswith("S1:"):
+                if "Leak" in line:
+                    sensor1_label.config(text="Sensor 1: LEAK DETECTED!", fg="red")
+                else:
+                    sensor1_label.config(text="Sensor 1: No Leak", fg="green")
+
+            elif line.startswith("S2:"):
+                if "Leak" in line:
+                    sensor2_label.config(text="Sensor 2: LEAK DETECTED!", fg="red")
+                else:
+                    sensor2_label.config(text="Sensor 2: No Leak", fg="green")
+
+# Run serial reader in background thread
+thread = threading.Thread(target=update_status, daemon=True)
+thread.start()
+
+root.mainloop()
